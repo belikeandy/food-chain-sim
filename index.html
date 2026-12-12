@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食物連鎖と自然界のつり合い シミュレーション（中3理科）</title>
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans JP) の読み込み -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f0f4f8;
+            color: #1e293b;
+        }
+        /* カスタムスライダーのスタイル */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+            border: 2px solid white;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        /* 各生物ごとのスライダー色設定 */
+        .slider-plant::-webkit-slider-thumb { background: #16a34a; }
+        .slider-plant::-webkit-slider-runnable-track { background: #bbf7d0; }
+
+        .slider-herbivore::-webkit-slider-thumb { background: #d97706; }
+        .slider-herbivore::-webkit-slider-runnable-track { background: #fde68a; }
+
+        .slider-carnivore::-webkit-slider-thumb { background: #dc2626; }
+        .slider-carnivore::-webkit-slider-runnable-track { background: #fecaca; }
+
+        /* ピラミッドバーのスムーズなアニメーション */
+        .pyramid-bar {
+            transition: width 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.3s;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-emerald-800 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl bg-white/15 p-2 rounded-xl">🌿</span>
+                <div>
+                    <span class="text-xs font-bold tracking-wider uppercase bg-emerald-600 px-2.5 py-0.5 rounded-full text-emerald-100">中学校3年 理科・環境</span>
+                    <h1 class="text-xl sm:text-2xl font-bold mt-0.5">食物連鎖と自然界のつり合い シミュレーター</h1>
+                </div>
+            </div>
+            <div class="text-xs sm:text-sm text-emerald-100 bg-emerald-900/50 px-3 py-2 rounded-lg border border-emerald-700/50">
+                ※ 植物は<strong>生産者</strong>、草食動物は<strong>1次消費者</strong>、肉食動物は<strong>2次消費者</strong>を表します
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 space-y-6">
+
+        <!-- 1. 変化の理由ナビ（リアルタイム因果関係解説バナー） -->
+        <section id="explanation-box" class="bg-white border-l-8 border-emerald-600 rounded-xl shadow-sm p-4 sm:p-5 transition-all">
+            <div class="flex items-start gap-3.5">
+                <div id="status-icon" class="text-3xl sm:text-4xl select-none mt-0.5">⚖️</div>
+                <div class="flex-1">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700" id="step-badge">ステップ: 0（初期状態）</span>
+                        <span class="text-sm font-bold text-emerald-800" id="status-title">自然界のつり合いがとれている状態です</span>
+                    </div>
+                    <p id="explanation-text" class="text-base sm:text-lg font-medium text-slate-800 leading-relaxed">
+                        下のスライダーや「実験プリセット」から生物の数を変えて、「1ステップ進める」または「自動再生」を押してみましょう。食べる・食べられるの関係によって数がどう変化するか観察できます。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 操作パネル（プリセット・再生コントロール・個体数スライダー） -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- 左カラム：コントロール＆個体数調整 (5カラム) -->
+            <div class="lg:col-span-5 space-y-5">
+
+                <!-- 再生・ステップ操作カード -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                        <span>⏱️</span> 時間の進め方（シミュレーション操作）
+                    </h2>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <button id="btn-step" class="col-span-2 sm:col-span-1 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>⏭️</span>
+                            <span>1ステップ進める</span>
+                        </button>
+                        <button id="btn-play" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span id="play-icon">▶️</span>
+                            <span id="play-text">自動再生</span>
+                        </button>
+                        <button id="btn-reset" class="bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-800 font-bold py-3 px-4 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>🔄</span>
+                            <span>最初に戻す</span>
+                        </button>
+                    </div>
+                    <!-- 再生速度調整 -->
+                    <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                        <span>自動再生の速さ：</span>
+                        <div class="flex gap-1.5" id="speed-controls">
+                            <button data-speed="1200" class="speed-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 font-medium">ゆっくり</button>
+                            <button data-speed="650" class="speed-btn px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">ふつう</button>
+                            <button data-speed="250" class="speed-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 font-medium">はやい</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 実験プリセットボタン -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                        <span>🧪</span> 実験パターンを選ぶ（ワンクリック設定）
+                    </h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button onclick="applyPreset('balanced')" class="text-left p-3 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 transition cursor-pointer">
+                            <div class="font-bold text-emerald-900 text-sm">⚖️ つり合い状態</div>
+                            <div class="text-xs text-emerald-700 mt-0.5">安定したピラミッド（標準）</div>
+                        </button>
+                        <button onclick="applyPreset('herbivore_boom')" class="text-left p-3 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100 transition cursor-pointer">
+                            <div class="font-bold text-amber-900 text-sm">🐇 草食動物が急に増えた！</div>
+                            <div class="text-xs text-amber-700 mt-0.5">1次消費者を2倍にして観察</div>
+                        </button>
+                        <button onclick="applyPreset('carnivore_boom')" class="text-left p-3 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-100 transition cursor-pointer">
+                            <div class="font-bold text-red-900 text-sm">🦊 肉食動物が急に増えた！</div>
+                            <div class="text-xs text-red-700 mt-0.5">2次消費者を2.5倍にして観察</div>
+                        </button>
+                        <button onclick="applyPreset('plant_drop')" class="text-left p-3 rounded-xl border border-teal-200 bg-teal-50/60 hover:bg-teal-100 transition cursor-pointer">
+                            <div class="font-bold text-teal-900 text-sm">🥀 植物が急に減った！</div>
+                            <div class="text-xs text-teal-700 mt-0.5">生産者が半分になった場合</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 個体数の手動変更スライダー -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                            <span>🎚️</span> 生物の数を自由に変える
+                        </h2>
+                        <span class="text-xs text-slate-400">途中から変更もできます</span>
+                    </div>
+
+                    <!-- 2次消費者（肉食動物） -->
+                    <div class="p-3.5 rounded-xl bg-red-50/70 border border-red-100">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="slider-carnivore" class="font-bold text-red-900 flex items-center gap-2 text-sm sm:text-base">
+                                <span class="text-xl">🦊</span>
+                                <span>2次消費者 <span class="text-xs font-normal text-red-700">（肉食動物）</span></span>
+                            </label>
+                            <span id="val-carnivore" class="text-xl font-black text-red-700 bg-white px-3 py-0.5 rounded-lg shadow-xs border border-red-200">12</span>
+                        </div>
+                        <input type="range" id="slider-carnivore" min="0" max="60" value="12" class="slider-carnivore">
+                    </div>
+
+                    <!-- 1次消費者（草食動物） -->
+                    <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="slider-herbivore" class="font-bold text-amber-900 flex items-center gap-2 text-sm sm:text-base">
+                                <span class="text-xl">🐇</span>
+                                <span>1次消費者 <span class="text-xs font-normal text-amber-700">（草食動物）</span></span>
+                            </label>
+                            <span id="val-herbivore" class="text-xl font-black text-amber-700 bg-white px-3 py-0.5 rounded-lg shadow-xs border border-amber-200">35</span>
+                        </div>
+                        <input type="range" id="slider-herbivore" min="0" max="120" value="35" class="slider-herbivore">
+                    </div>
+
+                    <!-- 生産者（植物） -->
+                    <div class="p-3.5 rounded-xl bg-green-50/70 border border-green-100">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="slider-plant" class="font-bold text-green-900 flex items-center gap-2 text-sm sm:text-base">
+                                <span class="text-xl">🌿</span>
+                                <span>生産者 <span class="text-xs font-normal text-green-700">（植物）</span></span>
+                            </label>
+                            <span id="val-plant" class="text-xl font-black text-green-700 bg-white px-3 py-0.5 rounded-lg shadow-xs border border-green-200">100</span>
+                        </div>
+                        <input type="range" id="slider-plant" min="0" max="200" value="100" class="slider-plant">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右カラム：視覚化（生態系ピラミッド ＆ 折れ線グラフ） (7カラム) -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- 生態系ピラミッド表示 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <span>🔺</span> 生物の数量ピラミッド（現在の数のつり合い）
+                        </h2>
+                        <span class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">上位の生物ほど数が少ないと安定します</span>
+                    </div>
+
+                    <div class="space-y-4 py-2">
+                        <!-- 2次消費者段 -->
+                        <div class="flex flex-col items-center">
+                            <div class="w-full flex justify-between text-xs font-bold text-red-800 px-2 mb-1">
+                                <span>🦊 2次消費者（肉食動物）</span>
+                                <span id="pyr-label-carnivore">12 匹</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-xl h-11 flex items-center justify-center p-1 overflow-hidden relative">
+                                <div id="pyr-bar-carnivore" class="pyramid-bar bg-gradient-to-r from-red-500 to-red-600 h-full rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-xs" style="width: 15%;">
+                                    <span id="pyr-icons-carnivore" class="truncate px-2">🦊🦊</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 矢印（捕食関係） -->
+                        <div class="flex justify-center items-center gap-4 text-xs text-slate-400 font-bold -my-2">
+                            <span>⬆️ 食べられる</span>
+                            <span>⬇️ 食べる</span>
+                        </div>
+
+                        <!-- 1次消費者段 -->
+                        <div class="flex flex-col items-center">
+                            <div class="w-full flex justify-between text-xs font-bold text-amber-800 px-2 mb-1">
+                                <span>🐇 1次消費者（草食動物）</span>
+                                <span id="pyr-label-herbivore">35 匹</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-xl h-11 flex items-center justify-center p-1 overflow-hidden relative">
+                                <div id="pyr-bar-herbivore" class="pyramid-bar bg-gradient-to-r from-amber-500 to-amber-600 h-full rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-xs" style="width: 38%;">
+                                    <span id="pyr-icons-herbivore" class="truncate px-2">🐇🐇🐇🐇</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 矢印（捕食関係） -->
+                        <div class="flex justify-center items-center gap-4 text-xs text-slate-400 font-bold -my-2">
+                            <span>⬆️ 食べられる</span>
+                            <span>⬇️ 食べる</span>
+                        </div>
+
+                        <!-- 生産者段 -->
+                        <div class="flex flex-col items-center">
+                            <div class="w-full flex justify-between text-xs font-bold text-green-800 px-2 mb-1">
+                                <span>🌿 生産者（植物）</span>
+                                <span id="pyr-label-plant">100 株</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-xl h-11 flex items-center justify-center p-1 overflow-hidden relative">
+                                <div id="pyr-bar-plant" class="pyramid-bar bg-gradient-to-r from-green-500 to-emerald-600 h-full rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-xs" style="width: 72%;">
+                                    <span id="pyr-icons-plant" class="truncate px-2">🌿🌿🌿🌿🌿🌿🌿🌿</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 個体数変化の時系列グラフ -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <span>📈</span> 生物の数の変化グラフ（時間の経過）
+                        </h2>
+                        <!-- 凡例 -->
+                        <div class="flex flex-wrap items-center gap-3 text-xs font-bold">
+                            <span class="flex items-center gap-1.5 text-green-700">
+                                <span class="w-3 h-3 rounded-full bg-green-600 inline-block"></span>生産者（植物）
+                            </span>
+                            <span class="flex items-center gap-1.5 text-amber-700">
+                                <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>1次消費者（草食）
+                            </span>
+                            <span class="flex items-center gap-1.5 text-red-700">
+                                <span class="w-3 h-3 rounded-full bg-red-600 inline-block"></span>2次消費者（肉食）
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- レスポンシブCanvasコンテナ -->
+                    <div id="chart-container" class="w-full h-64 sm:h-72 relative bg-slate-50/70 rounded-xl border border-slate-200/80 p-2">
+                        <canvas id="population-chart" class="w-full h-full block"></canvas>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2.5 leading-relaxed">
+                        💡 <strong>観察のポイント：</strong>ある生物が増減すると、まず<strong>エサとなる生物</strong>や<strong>食べる生物</strong>の数が変化し、波のように遅れて他の生物の数も変化しながら、やがて元のつり合いに戻っていきます。
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-slate-800 text-slate-400 text-xs py-4 text-center mt-8">
+        中学校3年生 理科「自然界のつり合い・食物連鎖」学習用インタラクティブ教材
+    </footer>
+
+    <script>
+        /**
+         * 食物連鎖と自然界のつり合い シミュレーションロジック
+         * 離散時間ロトカ・ヴォルテラ方程式（環境収容力・減衰項付き）をベースに、
+         * 中学生が「食べる・食べられる」の因果関係を明確に観察できるよう調整した数理モデル。
+         */
+
+        // --- 状態管理 ---
+        const EQUILIBRIUM = { plant: 100, herbivore: 35, carnivore: 12 };
+
+        let state = {
+            step: 0,
+            plant: EQUILIBRIUM.plant,
+            herbivore: EQUILIBRIUM.herbivore,
+            carnivore: EQUILIBRIUM.carnivore,
+            history: [],
+            isPlaying: false,
+            timerId: null,
+            speedMs: 650,
+            lastPreset: { ...EQUILIBRIUM }
+        };
+
+        // --- DOM要素の取得 ---
+        const sliderPlant = document.getElementById('slider-plant');
+        const sliderHerbivore = document.getElementById('slider-herbivore');
+        const sliderCarnivore = document.getElementById('slider-carnivore');
+
+        const valPlant = document.getElementById('val-plant');
+        const valHerbivore = document.getElementById('val-herbivore');
+        const valCarnivore = document.getElementById('val-carnivore');
+
+        const pyrBarPlant = document.getElementById('pyr-bar-plant');
+        const pyrBarHerbivore = document.getElementById('pyr-bar-herbivore');
+        const pyrBarCarnivore = document.getElementById('pyr-bar-carnivore');
+
+        const pyrLabelPlant = document.getElementById('pyr-label-plant');
+        const pyrLabelHerbivore = document.getElementById('pyr-label-herbivore');
+        const pyrLabelCarnivore = document.getElementById('pyr-label-carnivore');
+
+        const pyrIconsPlant = document.getElementById('pyr-icons-plant');
+        const pyrIconsHerbivore = document.getElementById('pyr-icons-herbivore');
+        const pyrIconsCarnivore = document.getElementById('pyr-icons-carnivore');
+
+        const stepBadge = document.getElementById('step-badge');
+        const statusTitle = document.getElementById('status-title');
+        const statusIcon = document.getElementById('status-icon');
+        const explanationText = document.getElementById('explanation-text');
+        const explanationBox = document.getElementById('explanation-box');
+
+        const btnStep = document.getElementById('btn-step');
+        const btnPlay = document.getElementById('btn-play');
+        const playIcon = document.getElementById('play-icon');
+        const playText = document.getElementById('play-text');
+        const btnReset = document.getElementById('btn-reset');
+
+        const canvas = document.getElementById('population-chart');
+        const ctx = canvas.getContext('2d');
+
+        // --- 初期化 ---
+        function init() {
+            recordHistory();
+            updateUI();
+            setupEventListeners();
+            resizeCanvas();
+        }
+
+        // --- 履歴の記録 ---
+        function recordHistory() {
+            state.history.push({
+                step: state.step,
+                plant: state.plant,
+                herbivore: state.herbivore,
+                carnivore: state.carnivore
+            });
+            // 最大60ステップ分を保持して見やすくする
+            if (state.history.length > 60) {
+                state.history.shift();
+            }
+        }
+
+        // --- 生態系シミュレーションの1ステップ計算 ---
+        function advanceStep() {
+            const P = state.plant;
+            const H = state.herbivore;
+            const C = state.carnivore;
+
+            // パラメータ設定（P=100, H=35, C=12 付近で安定し、変動後は減衰振動して収束するように調整）
+            const K = 180;          // 植物の環境収容力（日光・土地の限界）
+            const rP = 0.36;        // 植物の自然増殖率
+            const aPH = 0.00457;    // 草食動物が植物を食べる割合 (rP*(1 - 100/180)/35 = 0.16/35 ≈ 0.00457)
+
+            const dH = 0.18;        // 草食動物の自然減少率
+            const bHP = 0.0030;     // 植物を食べて草食動物が増える効率
+            const aHC = 0.010;      // 肉食動物が草食動物を食べる割合 (0.0030*100 - 0.18 = 0.12 -> 0.12/12 = 0.010)
+
+            const dC = 0.21;        // 肉食動物の自然減少率
+            const bCH = 0.0060;     // 草食動物を食べて肉食動物が増える効率 (0.21 / 35 = 0.0060)
+
+            // 変化量の計算（連続時間近似のため2サブステップで積分し安定性を向上）
+            let nextP = P;
+            let nextH = H;
+            let nextC = C;
+            const dt = 0.5;
+
+            for (let i = 0; i < 2; i++) {
+                // 植物の変化：光合成による成長 - 草食動物による捕食
+                const deltaP = (rP * nextP * (1 - nextP / K) - aPH * nextP * nextH) * dt;
+                // 草食動物の変化：植物を食べて増加 - 自然死 - 肉食動物による捕食
+                const deltaH = (bHP * nextP * nextH - dH * nextH - aHC * nextH * nextC) * dt;
+                // 肉食動物の変化：草食動物を食べて増加 - 自然死
+                const deltaC = (bCH * nextH * nextC - dC * nextC) * dt;
+
+                nextP = Math.max(0, Math.min(200, nextP + deltaP));
+                nextH = Math.max(0, Math.min(120, nextH + deltaH));
+                nextC = Math.max(0, Math.min(60, nextC + deltaC));
+
+                // 極端に0に近づいた場合の絶滅判定
+                if (nextP < 0.4) nextP = 0;
+                if (nextH < 0.4) nextH = 0;
+                if (nextC < 0.4) nextC = 0;
+            }
+
+            // 状態の更新
+            state.step += 1;
+            state.plant = nextP;
+            state.herbivore = nextH;
+            state.carnivore = nextC;
+
+            recordHistory();
+            generateCausalExplanation(P, H, C, nextP, nextH, nextC);
+            updateUI();
+        }
+
+        // --- 因果関係（なぜ増減したか）を中学生向けに言語化 ---
+        function generateCausalExplanation(prevP, prevH, prevC, curP, curH, curC) {
+            const diffP = curP - prevP;
+            const diffH = curH - prevH;
+            const diffC = curC - prevC;
+
+            const rP = Math.round(curP);
+            const rH = Math.round(curH);
+            const rC = Math.round(curC);
+
+            // 絶滅が起きた場合の特別メッセージ
+            if (rP === 0) {
+                setExplanation('⚠️', '生産者（植物）がいなくなりました！',
+                    '植物が食べ尽くされて0になったため、エサを失った草食動物も、さらに肉食動物も生きていけなくなります。', 'border-red-600');
+                return;
+            }
+            if (rH === 0 && prevH > 0.5) {
+                setExplanation('⚠️', '1次消費者（草食動物）がいなくなりました！',
+                    '草食動物がいなくなったため、エサを失った肉食動物は減っていき、食べられなくなった植物は大きく増えます。', 'border-amber-600');
+                return;
+            }
+            if (rC === 0 && prevC > 0.5) {
+                setExplanation('⚠️', '2次消費者（肉食動物）がいなくなりました！',
+                    '肉食動物がいなくなったため、天敵がいなくなった草食動物が増え、その影響で植物が大きく減り始めます。', 'border-amber-600');
+                return;
+            }
+
+            // ほぼつり合い状態に戻ったか判定
+            const nearEq = Math.abs(rP - EQUILIBRIUM.plant) <= 3 &&
+                           Math.abs(rH - EQUILIBRIUM.herbivore) <= 2 &&
+                           Math.abs(rC - EQUILIBRIUM.carnivore) <= 1;
+
+            if (nearEq && Math.abs(diffP) < 0.6 && Math.abs(diffH) < 0.4 && Math.abs(diffC) < 0.3) {
+                setExplanation('⚖️', '自然界のつり合いが保たれています',
+                    '「生産者（植物）＞ 1次消費者（草食動物）＞ 2次消費者（肉食動物）」のピラミッドが安定し、食べる量と増える量がつり合っています。', 'border-emerald-600');
+                return;
+            }
+
+            // 最も顕著な変化と理由を説明
+            let reasons = [];
+
+            // 1. 植物の変化理由
+            if (diffP <= -1.2) {
+                reasons.push(`草食動物（${rH}匹）に多く食べられたため、<strong>植物が減りました</strong>。`);
+            } else if (diffP >= 1.2) {
+                reasons.push(`食べる草食動物が少ないため、<strong>植物が光合成で増えました</strong>。`);
+            }
+
+            // 2. 草食動物の変化理由
+            if (diffH >= 0.7) {
+                reasons.push(`エサの植物が豊富で、食べる肉食動物も少ないため、<strong>草食動物が増えました</strong>。`);
+            } else if (diffH <= -0.7) {
+                if (rP < EQUILIBRIUM.plant * 0.8 && rC > EQUILIBRIUM.carnivore * 1.1) {
+                    reasons.push(`エサの植物が減り、肉食動物にも食べられるため、<strong>草食動物が減りました</strong>。`);
+                } else if (rC > EQUILIBRIUM.carnivore * 1.15) {
+                    reasons.push(`肉食動物（${rC}匹）に多く食べられたため、<strong>草食動物が減りました</strong>。`);
+                } else {
+                    reasons.push(`エサとなる植物が足りないため、<strong>草食動物が減りました</strong>。`);
+                }
+            }
+
+            // 3. 肉食動物の変化理由
+            if (diffC >= 0.35) {
+                reasons.push(`エサとなる草食動物が多いため、<strong>肉食動物が増えました</strong>。`);
+            } else if (diffC <= -0.35) {
+                reasons.push(`エサとなる草食動物が少ないため、<strong>肉食動物が減りました</strong>。`);
+            }
+
+            if (reasons.length === 0) {
+                reasons.push('それぞれの生物が少しずつ増減しながら、元のつり合い（ピラミッドの形）に戻ろうとしています。');
+            }
+
+            setExplanation('🔄', '食物連鎖による数の変化が起きています', reasons.join(' '), 'border-indigo-600');
+        }
+
+        function setExplanation(icon, title, htmlText, borderColorClass) {
+            statusIcon.textContent = icon;
+            statusTitle.textContent = title;
+            explanationText.innerHTML = htmlText;
+            explanationBox.className = `bg-white border-l-8 ${borderColorClass} rounded-xl shadow-sm p-4 sm:p-5 transition-all`;
+        }
+
+        // --- UI全体の更新 ---
+        function updateUI() {
+            const rP = Math.round(state.plant);
+            const rH = Math.round(state.herbivore);
+            const rC = Math.round(state.carnivore);
+
+            // ステップ表示
+            stepBadge.textContent = state.step === 0 ? 'ステップ: 0（開始前）' : `ステップ: ${state.step}`;
+
+            // スライダーと数値ラベル同期
+            sliderPlant.value = rP;
+            sliderHerbivore.value = rH;
+            sliderCarnivore.value = rC;
+
+            valPlant.textContent = rP;
+            valHerbivore.textContent = rH;
+            valCarnivore.textContent = rC;
+
+            // ピラミッドバーの幅とラベル更新
+            // 植物200を95%、草食120を75%、肉食60を55%の基準幅にしてピラミッド形状を視覚化
+            const widthP = rP === 0 ? 0 : Math.max(8, Math.min(96, (rP / 140) * 75));
+            const widthH = rH === 0 ? 0 : Math.max(8, Math.min(96, (rH / 140) * 145));
+            const widthC = rC === 0 ? 0 : Math.max(8, Math.min(96, (rC / 140) * 185));
+
+            pyrBarPlant.style.width = `${widthP}%`;
+            pyrBarHerbivore.style.width = `${widthH}%`;
+            pyrBarCarnivore.style.width = `${widthC}%`;
+
+            pyrLabelPlant.textContent = `${rP} 株`;
+            pyrLabelHerbivore.textContent = `${rH} 匹`;
+            pyrLabelCarnivore.textContent = `${rC} 匹`;
+
+            // アイコンの個数表示
+            pyrIconsPlant.textContent = rP === 0 ? 'なし' : '🌿'.repeat(Math.min(12, Math.max(1, Math.round(rP / 12))));
+            pyrIconsHerbivore.textContent = rH === 0 ? 'なし' : '🐇'.repeat(Math.min(10, Math.max(1, Math.round(rH / 8))));
+            pyrIconsCarnivore.textContent = rC === 0 ? 'なし' : '🦊'.repeat(Math.min(8, Math.max(1, Math.round(rC / 5))));
+
+            // グラフ再描画
+            drawChart();
+        }
+
+        // --- プリセット適用 ---
+        window.applyPreset = function(type) {
+            pauseSimulation();
+            state.step = 0;
+            state.history = [];
+
+            if (type === 'balanced') {
+                state.plant = 100;
+                state.herbivore = 35;
+                state.carnivore = 12;
+                setExplanation('⚖️', '実験1：自然界のつり合いがとれている状態',
+                    '植物(100)・草食動物(35)・肉食動物(12)の安定したピラミッドです。時間を進めても数がほとんど変わらないことを確認しましょう。', 'border-emerald-600');
+            } else if (type === 'herbivore_boom') {
+                state.plant = 100;
+                state.herbivore = 75;
+                state.carnivore = 12;
+                setExplanation('🐇', '実験2：1次消費者（草食動物）が急に増えたとき',
+                    '草食動物が35→75に急増しました。「1ステップ進める」を押すと、まず植物が食べられて減り、その後どう変化するか順番に観察できます！', 'border-amber-500');
+            } else if (type === 'carnivore_boom') {
+                state.plant = 100;
+                state.herbivore = 35;
+                state.carnivore = 32;
+                setExplanation('🦊', '実験3：2次消費者（肉食動物）が急に増えたとき',
+                    '肉食動物が12→32に急増しました。草食動物がたくさん食べられて減ることで、植物や肉食動物にどんな連鎖が起きるか観察しましょう。', 'border-red-500');
+            } else if (type === 'plant_drop') {
+                state.plant = 45;
+                state.herbivore = 35;
+                state.carnivore = 12;
+                setExplanation('🥀', '実験4：生産者（植物）が急に減ったとき',
+                    '天候不順などで植物が100→45に減りました。エサ不足になった草食動物と肉食動物がどう変化し、やがてつり合いを取り戻すか観察しましょう。', 'border-teal-600');
+            }
+
+            state.lastPreset = {
+                plant: state.plant,
+                herbivore: state.herbivore,
+                carnivore: state.carnivore
+            };
+
+            recordHistory();
+            updateUI();
+        };
+
+        // --- 自動再生・一時停止の制御 ---
+        function togglePlay() {
+            if (state.isPlaying) {
+                pauseSimulation();
+            } else {
+                startSimulation();
+            }
+        }
+
+        function startSimulation() {
+            if (state.isPlaying) return;
+            state.isPlaying = true;
+            playIcon.textContent = '⏸️';
+            playText.textContent = '一時停止';
+            btnPlay.classList.replace('bg-emerald-600', 'bg-amber-600');
+            btnPlay.classList.replace('hover:bg-emerald-700', 'hover:bg-amber-700');
+
+            state.timerId = setInterval(() => {
+                advanceStep();
+            }, state.speedMs);
+        }
+
+        function pauseSimulation() {
+            state.isPlaying = false;
+            if (state.timerId) {
+                clearInterval(state.timerId);
+                state.timerId = null;
+            }
+            playIcon.textContent = '▶️';
+            playText.textContent = '自動再生';
+            btnPlay.classList.replace('bg-amber-600', 'bg-emerald-600');
+            btnPlay.classList.replace('hover:bg-amber-700', 'hover:bg-emerald-700');
+        }
+
+        function resetSimulation() {
+            pauseSimulation();
+            state.step = 0;
+            state.plant = state.lastPreset.plant;
+            state.herbivore = state.lastPreset.herbivore;
+            state.carnivore = state.lastPreset.carnivore;
+            state.history = [];
+            recordHistory();
+            setExplanation('🔄', '最初の状態に戻しました',
+                '「1ステップ進める」または「自動再生」を押して、生物の数の変化を観察しましょう。', 'border-slate-500');
+            updateUI();
+        }
+
+        // --- イベントリスナー設定 ---
+        function setupEventListeners() {
+            btnStep.addEventListener('click', () => {
+                pauseSimulation();
+                advanceStep();
+            });
+
+            btnPlay.addEventListener('click', togglePlay);
+            btnReset.addEventListener('click', resetSimulation);
+
+            // スライダー手動操作時
+            const handleSliderInput = (type, value) => {
+                pauseSimulation();
+                const num = Number(value);
+                state[type] = num;
+
+                // 現在の履歴の最新点を上書きするか、新しい点として反映
+                if (state.history.length > 0) {
+                    state.history[state.history.length - 1][type] = num;
+                }
+
+                const names = {
+                    plant: '生産者（植物）',
+                    herbivore: '1次消費者（草食動物）',
+                    carnivore: '2次消費者（肉食動物）'
+                };
+                setExplanation('🎚️', `${names[type]}の数を ${num} に変更しました`,
+                    '数を変えたことでピラミッドのつり合いが変化しました。「1ステップ進める」を押して、このあと他の生物の数がどう動くか確かめましょう！', 'border-indigo-500');
+                updateUI();
+            };
+
+            sliderPlant.addEventListener('input', (e) => handleSliderInput('plant', e.target.value));
+            sliderHerbivore.addEventListener('input', (e) => handleSliderInput('herbivore', e.target.value));
+            sliderCarnivore.addEventListener('input', (e) => handleSliderInput('carnivore', e.target.value));
+
+            // 速度ボタン切り替え
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.speedMs = Number(btn.dataset.speed);
+                    document.querySelectorAll('.speed-btn').forEach(b => {
+                        b.className = 'speed-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 font-medium';
+                    });
+                    btn.className = 'speed-btn px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 font-bold border border-emerald-300';
+
+                    if (state.isPlaying) {
+                        pauseSimulation();
+                        startSimulation();
+                    }
+                });
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        // --- Canvas 折れ線グラフ描画 ---
+        function resizeCanvas() {
+            const container = document.getElementById('chart-container');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            canvas.width = (rect.width - 16) * dpr;
+            canvas.height = (rect.height - 16) * dpr;
+            ctx.scale(dpr, dpr);
+            drawChart();
+        }
+
+        function drawChart() {
+            const dpr = window.devicePixelRatio || 1;
+            const width = canvas.width / dpr;
+            const height = canvas.height / dpr;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const padLeft = 40;
+            const padRight = 18;
+            const padTop = 18;
+            const padBottom = 28;
+
+            const plotW = width - padLeft - padRight;
+            const plotH = height - padTop - padBottom;
+            const maxY = 200; // 縦軸最大値
+
+            // 背景グリッド線（横線）
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.font = '11px "Noto Sans JP", sans-serif';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            for (let yVal = 0; yVal <= maxY; yVal += 50) {
+                const y = padTop + plotH - (yVal / maxY) * plotH;
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(padLeft + plotW, y);
+                ctx.stroke();
+                ctx.fillText(yVal.toString(), padLeft - 6, y);
+            }
+
+            // 軸線
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop);
+            ctx.lineTo(padLeft, padTop + plotH);
+            ctx.lineTo(padLeft + plotW, padTop + plotH);
+            ctx.stroke();
+
+            // 縦軸・横軸ラベル
+            ctx.fillStyle = '#475569';
+            ctx.textAlign = 'center';
+            ctx.fillText('時間の経過（ステップ数）', padLeft + plotW / 2, height - 8);
+
+            const data = state.history;
+            if (data.length === 0) return;
+
+            const minSlots = Math.max(15, data.length - 1);
+            const getX = (index) => padLeft + (index / minSlots) * plotW;
+            const getY = (val) => padTop + plotH - (Math.min(maxY, Math.max(0, val)) / maxY) * plotH;
+
+            // 折れ線描画ヘルパー
+            const drawSeries = (key, color) => {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+
+                data.forEach((pt, idx) => {
+                    const x = getX(idx);
+                    const y = getY(pt[key]);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+
+                // 最新点の丸印
+                const lastIdx = data.length - 1;
+                const lastX = getX(lastIdx);
+                const lastY = getY(data[lastIdx][key]);
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(lastX, lastY, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            };
+
+            // 3種類の生物の線を描画
+            drawSeries('plant', '#16a34a');     // 緑：生産者（植物）
+            drawSeries('herbivore', '#f59e0b'); // 黄・橙：1次消費者（草食動物）
+            drawSeries('carnivore', '#dc2626'); // 赤：2次消費者（肉食動物）
+        }
+
+        // アプリ起動
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
